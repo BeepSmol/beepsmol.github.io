@@ -185,6 +185,61 @@
             background: white;
         }
 
+        /* Featured Project Card */
+        .box-title.featured-title {
+            background: var(--yellow-accent);
+        }
+
+        .game-card.featured-card {
+            padding: 20px;
+            display: grid;
+            grid-template-columns: 1.25fr 1fr;
+            gap: 24px;
+            align-items: stretch;
+        }
+
+        .game-card.featured-card .game-thumb-container {
+            height: 280px;
+            margin-bottom: 0;
+        }
+
+        .featured-info {
+            display: flex;
+            flex-direction: column;
+            height: 100%;
+        }
+
+        .game-card.featured-card h3 {
+            font-size: 2rem;
+            margin-bottom: 12px;
+        }
+
+        .game-card.featured-card .os-tag {
+            font-size: 12px;
+            padding: 3px 10px;
+        }
+
+        .game-card.featured-card .platform-icon {
+            font-size: 18px;
+        }
+
+        .game-card.featured-card .btn-play {
+            padding: 12px 20px;
+            font-size: 1.4rem;
+        }
+
+        @media (max-width: 700px) {
+            .game-card.featured-card {
+                grid-template-columns: 1fr;
+                gap: 0;
+            }
+
+            .game-card.featured-card .game-thumb-container {
+                height: 220px;
+                margin-bottom: 15px;
+            }
+        }
+
         footer {
             margin: 50px 0;
             text-align: center;
@@ -335,6 +390,15 @@
 </div>
 
     <div class="site-container">
+        <div class="content-box featured-box">
+            <span class="box-title featured-title">FEATURED PROJECT</span>
+            <div class="box-body">
+                <div id="featured-game">
+                    <!-- Featured game injected here -->
+                </div>
+            </div>
+        </div>
+
         <div class="content-box">
             <span class="box-title">PROJECTS</span>
             <div class="box-body">
@@ -352,6 +416,17 @@
     </div>
 
     <script>
+        // --- Featured Project (edit or swap with any game object below) ---
+        const featuredGame = {
+            title: "GARNDIN",
+            image: "garndin/garndin_logo.png",
+            url: "garndin/index.html",
+            isMobile: false,
+            isPC: true,
+            needsDownload: false,
+            os: ["Web Browser", "Requires MOUSE"]
+        };
+
         // --- Updated Game Data Structure ---
         const games = [
           {
@@ -446,33 +521,44 @@
             }
         ];
 
-        function renderGames() {
-            const grid = document.getElementById('game-grid');
-            grid.innerHTML = games.map(game => {
-                // Determine icon logic based on properties
-                let platformIcons = "";
-                if(game.isMobile) platformIcons += `<i class="fas fa-mobile-alt platform-icon" title="Mobile Support"></i>`;
-                if(game.isPC) platformIcons += `<i class="fas fa-desktop platform-icon" title="PC Support"></i>`;
-                if(game.needsDownload) platformIcons += `<i class="fas fa-download platform-icon text-yellow-400" title="Download Required"></i>`;
+        function createGameCardHTML(game, isFeatured = false) {
+            // Determine icon logic based on properties
+            let platformIcons = "";
+            if(game.isMobile) platformIcons += `<i class="fas fa-mobile-alt platform-icon" title="Mobile Support"></i>`;
+            if(game.isPC) platformIcons += `<i class="fas fa-desktop platform-icon" title="PC Support"></i>`;
+            if(game.needsDownload) platformIcons += `<i class="fas fa-download platform-icon text-yellow-400" title="Download Required"></i>`;
 
-                return `
-                    <div class="game-card" onclick="if(!'${game.url}'.startsWith('#')) window.open('${game.url}', '_blank')">
-                        <div class="game-thumb-container">
-                            <img src="${game.image}" 
-                                 onerror="this.src='https://via.placeholder.com/600/400/000/facc15?text=${game.title}'" 
-                                 alt="${game.title}" class="game-thumb">
-                        </div>
-                        <div class="flex items-center mb-3">
-                            ${platformIcons}
-                            <div class="flex flex-wrap gap-1">
-                                ${game.os.map(os => `<span class="os-tag">${os}</span>`).join('')}
-                            </div>
-                        </div>
-                        <h3>${game.title}</h3>
-                        <div class="btn-play">${game.needsDownload ? 'Download' : 'Open'}</div>
+            const metaAndTitle = `
+                <div class="flex items-center mb-3">
+                    ${platformIcons}
+                    <div class="flex flex-wrap gap-1">
+                        ${game.os.map(os => `<span class="os-tag">${os}</span>`).join('')}
                     </div>
-                `;
-            }).join('');
+                </div>
+                <h3>${game.title}</h3>
+                <div class="btn-play">${game.needsDownload ? 'Download' : 'Open'}</div>
+            `;
+
+            return `
+                <div class="game-card${isFeatured ? ' featured-card' : ''}" onclick="if(!'${game.url}'.startsWith('#')) window.open('${game.url}', '_blank')">
+                    <div class="game-thumb-container">
+                        <img src="${game.image}" 
+                             onerror="this.src='https://via.placeholder.com/600/400/000/facc15?text=${game.title}'" 
+                             alt="${game.title}" class="game-thumb">
+                    </div>
+                    ${isFeatured ? `<div class="featured-info">${metaAndTitle}</div>` : metaAndTitle}
+                </div>
+            `;
+        }
+
+        function renderGames() {
+            const featuredContainer = document.getElementById('featured-game');
+            if (featuredContainer && featuredGame) {
+                featuredContainer.innerHTML = createGameCardHTML(featuredGame, true);
+            }
+
+            const grid = document.getElementById('game-grid');
+            grid.innerHTML = games.map(game => createGameCardHTML(game, false)).join('');
         }
 
         window.onload = () => {
