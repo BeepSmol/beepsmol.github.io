@@ -2606,7 +2606,16 @@ function startRadioBackgroundTimer() {
   radioSimIntervalId = setInterval(() => {
     if (radioTimerPaused) return;
     const t = performance.now();
-    Object.keys(RADIO_STATIONS).forEach(id => syncStationSim(id, t));
+    Object.keys(RADIO_STATIONS).forEach(id => {
+      if (id === currentActiveStationId && currentMusicAudio && !currentMusicAudio.paused && !currentMusicAudio.ended) {
+        const activeSim = stationSim[id];
+        if (activeSim) {
+          activeSim.segmentStartedAt = t - (currentMusicAudio.currentTime || 0) * 1000;
+        }
+        return;
+      }
+      syncStationSim(id, t);
+    });
   }, 1000);
 }
 
@@ -3491,6 +3500,7 @@ function createInitialState(slot, difficulty) {
     dailyRules: null,
     santasList: [],
     kidMarks: {},
+    lastBreak: null,
     hadMistake: false,
     shiftSong: 'default'
   };
@@ -3516,13 +3526,23 @@ function loadGameFromSlot(slot) {
     openDraftLetter();
   } else if (state.phase === 'terminated') {
     triggerFired(state.terminationReason || 'Contract terminated.', !!state.terminatedByKrampus);
-  } else if (state.phase === 'break') {
+  } else if (state.phase === 'break' || ((state.phase === 'shift' || state.phase === 'briefing') && state.lastBreak && state.lastBreak.phase === 'break')) {
+    if (state.phase !== 'break' && state.lastBreak) {
+      state.phase = 'break';
+      state.day = state.lastBreak.day;
+      state.shiftIndex = state.lastBreak.shiftIndex;
+    }
     switchScreen('screen-game');
     renderDeskTools();
     layoutDeskTools(false);
     updateTopBar();
     openBreakModal(state.shiftIndex === 0 ? 'Break 1' : 'Lunch Break (Break 2)', true);
-  } else if (state.phase === 'eod') {
+  } else if (state.phase === 'eod' || ((state.phase === 'shift' || state.phase === 'briefing') && state.lastBreak && state.lastBreak.phase === 'eod')) {
+    if (state.phase !== 'eod' && state.lastBreak) {
+      state.phase = 'eod';
+      state.day = state.lastBreak.day;
+      state.shiftIndex = state.lastBreak.shiftIndex;
+    }
     switchScreen('screen-game');
     renderDeskTools();
     layoutDeskTools(false);
@@ -4549,6 +4569,7 @@ function openBreakModal(title, isResume = false) {
   pauseRadioTimerForBreak();
   playMusic('shop');
   state.phase = 'break';
+  state.lastBreak = { phase: 'break', day: state.day, shiftIndex: state.shiftIndex, title };
   if (!isResume) saveGameToSlot();
   document.getElementById('break-title').textContent = title;
   document.getElementById('break-snowflakes').textContent = state.snowflakes;
@@ -5888,6 +5909,7 @@ function openEndOfDayModal(isResume = false) {
   pauseRadioTimerForBreak();
   playMusic('report');
   state.phase = 'eod';
+  state.lastBreak = { phase: 'eod', day: state.day, shiftIndex: state.shiftIndex };
   const total = state.dayStats.correct + state.dayStats.wrong;
   const acc = total > 0 ? Math.round((state.dayStats.correct / total) * 100) : 100;
   if (!isResume && state.dayStats.wrong > 0) {
