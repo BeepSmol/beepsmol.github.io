@@ -1831,9 +1831,9 @@
     <h2 style="margin-top:0;">Create New Contract (Slot <span id="newgame-slot-label">1</span>)</h2>
     <p>Choose Difficulty Mode:</p>
     <div style="display:flex; flex-direction:column; gap:12px;">
-      <button class="btn-green" onclick="startNewGame('easy')" style="padding:10px 14px; font-size:16px;">Easy - Slower belt, gentle hunger, clear notes</button>
-      <button class="btn-yellow" onclick="startNewGame('medium')" style="padding:18px 20px; font-size:21px; font-weight:bold;">Medium - Standard North Pole pace (Recommended)</button>
-      <button class="btn-red" onclick="startNewGame('hard')" style="padding:10px 14px; font-size:16px;">Hard - Fast belt, high hunger drain, vague rules</button>
+      <button class="btn-green" onclick="startNewGame('easy')" style="padding:10px 16px; font-size:16px;">Easy - Slower belt, gentle hunger, clear notes</button>
+      <button class="btn-yellow" onclick="startNewGame('medium')" style="padding:20px 22px; font-size:21px; font-weight:bold; border-width:4px;">Medium - Standard North Pole pace (Recommended)</button>
+      <button class="btn-red" onclick="startNewGame('hard')" style="padding:10px 16px; font-size:16px;">Hard - Fast belt, high hunger drain, vague rules</button>
     </div>
     <div style="margin-top:16px;">
       <button onclick="switchScreen('screen-saves')">Cancel</button>
@@ -2394,24 +2394,32 @@ const SHIFT_SONG_MAP = {
 const RADIO_STATIONS = {
   cookiesmart: {
     name: "CookieSmart's Radio",
-    interview: 'music_assets/Cookiesmart_radio/Radio_Transition_Audio_Mark_Interview.mp3',
-    simpleTransitions: [],
+    interview: 'music_assets/Cookiesmart_radio/intermissions/Radio_Transition_Audio_Mark_Interview.mp3',
+    simpleTransitions: [
+      'music_assets/Cookiesmart_radio/intermissions/transition1.mp3',
+      'music_assets/Cookiesmart_radio/intermissions/transition2.mp3',
+      'music_assets/Cookiesmart_radio/intermissions/transition3.mp3',
+      'music_assets/Cookiesmart_radio/intermissions/transition4.mp3',
+      'music_assets/Cookiesmart_radio/intermissions/transition5.mp3',
+      'music_assets/Cookiesmart_radio/intermissions/transition6.mp3',
+      'music_assets/Cookiesmart_radio/intermissions/transition7.mp3'
+    ],
     tracks: [
       {
         src: 'music_assets/Cookiesmart_radio/All_I_Want_For_Christmas_Is_Definitely_Not_You.mp3',
-        transition: 'music_assets/Cookiesmart_radio/Radio_Transition_Audio_All_I_want_for_christmas.mp3'
+        transition: 'music_assets/Cookiesmart_radio/intermissions/Radio_Transition_Audio_All_I_want_for_christmas.mp3'
       },
       {
         src: 'music_assets/Cookiesmart_radio/Baby_Its_Cold_Outside.mp3',
-        transition: 'music_assets/Cookiesmart_radio/Radio_Transition_Audio_Baby_Its_Cold_Outside.mp3'
+        transition: 'music_assets/Cookiesmart_radio/intermissions/Radio_Transition_Audio_Baby_Its_Cold_Outside.mp3'
       },
       {
         src: 'music_assets/Cookiesmart_radio/Previous_December_I_Tore_Out_My_Heart.mp3',
-        transition: 'music_assets/Cookiesmart_radio/Radio_Transition_Audio_Last_Christmas.mp3'
+        transition: 'music_assets/Cookiesmart_radio/intermissions/Radio_Transition_Audio_Last_Christmas.mp3'
       },
       {
         src: 'music_assets/Cookiesmart_radio/Do_They_Know_Its_Christmas.mp3',
-        transition: 'music_assets/Cookiesmart_radio/Radio_Transition_Audio_Do_They_Know_Its_Christmas.mp3'
+        transition: 'music_assets/Cookiesmart_radio/intermissions/Radio_Transition_Audio_Do_They_Know_Its_Christmas.mp3'
       }
     ]
   }
@@ -2736,16 +2744,14 @@ function playMenuRadioSegment(stationId, isInitial = false) {
   a.loop = false;
   a.volume = settings.musicVol;
   attachRadioAnalyser(a);
-  const advanceMenuRadio = () => {
+  a.addEventListener('ended', () => {
     if (currentMusicKey === trackKey && menuRadioStation === stationId) {
       playMenuRadioSegment(stationId, false);
       if (radioMenuMode && !document.getElementById('modal-radio').classList.contains('hidden')) {
         renderRadioModalList();
       }
     }
-  };
-  a.addEventListener('ended', advanceMenuRadio);
-  a.addEventListener('error', advanceMenuRadio);
+  });
   a.play().catch(() => {});
   currentMusicAudio = a;
 }
@@ -2873,16 +2879,14 @@ function playMusic(key, forceRestart = false) {
         }
       }
     }, { once: true });
-    const advanceShiftRadio = () => {
+    a.addEventListener('ended', () => {
       if (currentMusicKey === trackKey) {
         playMusic('shift', true);
         if (!document.getElementById('modal-radio').classList.contains('hidden')) {
           renderRadioModalList();
         }
       }
-    };
-    a.addEventListener('ended', advanceShiftRadio);
-    a.addEventListener('error', advanceShiftRadio);
+    });
     a.play().catch(() => {});
   } else {
     a.play().catch(() => {});
