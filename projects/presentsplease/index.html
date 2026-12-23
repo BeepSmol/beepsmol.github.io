@@ -2394,32 +2394,24 @@ const SHIFT_SONG_MAP = {
 const RADIO_STATIONS = {
   cookiesmart: {
     name: "CookieSmart's Radio",
-    interview: 'music_assets/Cookiesmart_radio/intermissions/Radio_Transition_Audio_Mark_Interview.mp3',
-    simpleTransitions: [
-      'music_assets/Cookiesmart_radio/intermissions/transition1.mp3',
-      'music_assets/Cookiesmart_radio/intermissions/transition2.mp3',
-      'music_assets/Cookiesmart_radio/intermissions/transition3.mp3',
-      'music_assets/Cookiesmart_radio/intermissions/transition4.mp3',
-      'music_assets/Cookiesmart_radio/intermissions/transition5.mp3',
-      'music_assets/Cookiesmart_radio/intermissions/transition6.mp3',
-      'music_assets/Cookiesmart_radio/intermissions/transition7.mp3'
-    ],
+    interview: 'music_assets/Cookiesmart_radio/Radio_Transition_Audio_Mark_Interview.mp3',
+    simpleTransitions: [],
     tracks: [
       {
         src: 'music_assets/Cookiesmart_radio/All_I_Want_For_Christmas_Is_Definitely_Not_You.mp3',
-        transition: 'music_assets/Cookiesmart_radio/intermissions/Radio_Transition_Audio_All_I_want_for_christmas.mp3'
+        transition: 'music_assets/Cookiesmart_radio/Radio_Transition_Audio_All_I_want_for_christmas.mp3'
       },
       {
         src: 'music_assets/Cookiesmart_radio/Baby_Its_Cold_Outside.mp3',
-        transition: 'music_assets/Cookiesmart_radio/intermissions/Radio_Transition_Audio_Baby_Its_Cold_Outside.mp3'
+        transition: 'music_assets/Cookiesmart_radio/Radio_Transition_Audio_Baby_Its_Cold_Outside.mp3'
       },
       {
         src: 'music_assets/Cookiesmart_radio/Previous_December_I_Tore_Out_My_Heart.mp3',
-        transition: 'music_assets/Cookiesmart_radio/intermissions/Radio_Transition_Audio_Last_Christmas.mp3'
+        transition: 'music_assets/Cookiesmart_radio/Radio_Transition_Audio_Last_Christmas.mp3'
       },
       {
         src: 'music_assets/Cookiesmart_radio/Do_They_Know_Its_Christmas.mp3',
-        transition: 'music_assets/Cookiesmart_radio/intermissions/Radio_Transition_Audio_Do_They_Know_Its_Christmas.mp3'
+        transition: 'music_assets/Cookiesmart_radio/Radio_Transition_Audio_Do_They_Know_Its_Christmas.mp3'
       }
     ]
   }
@@ -2744,14 +2736,16 @@ function playMenuRadioSegment(stationId, isInitial = false) {
   a.loop = false;
   a.volume = settings.musicVol;
   attachRadioAnalyser(a);
-  a.addEventListener('ended', () => {
+  const advanceMenuRadio = () => {
     if (currentMusicKey === trackKey && menuRadioStation === stationId) {
       playMenuRadioSegment(stationId, false);
       if (radioMenuMode && !document.getElementById('modal-radio').classList.contains('hidden')) {
         renderRadioModalList();
       }
     }
-  });
+  };
+  a.addEventListener('ended', advanceMenuRadio);
+  a.addEventListener('error', advanceMenuRadio);
   a.play().catch(() => {});
   currentMusicAudio = a;
 }
@@ -2879,14 +2873,16 @@ function playMusic(key, forceRestart = false) {
         }
       }
     }, { once: true });
-    a.addEventListener('ended', () => {
+    const advanceShiftRadio = () => {
       if (currentMusicKey === trackKey) {
         playMusic('shift', true);
         if (!document.getElementById('modal-radio').classList.contains('hidden')) {
           renderRadioModalList();
         }
       }
-    });
+    };
+    a.addEventListener('ended', advanceShiftRadio);
+    a.addEventListener('error', advanceShiftRadio);
     a.play().catch(() => {});
   } else {
     a.play().catch(() => {});
