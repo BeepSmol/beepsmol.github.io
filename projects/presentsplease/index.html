@@ -1912,6 +1912,9 @@
       <div style="display:flex; flex-direction:column; min-height:0;">
         <div class="shopkeeper-counter-stage">
           <img id="bud-break-img" src="image_assets/mark.png" alt="Mark" class="shopkeeper-portrait" onerror="fallbackImg(this,'mark')">
+          <button type="button" onclick="openRadioModal()" title="Factory Radio" style="position:absolute; right:18px; bottom:10px; z-index:5; background:transparent; border:none; box-shadow:none; padding:2px; margin:0; cursor:pointer;">
+            <img src="image_assets/radio.png" alt="Radio" style="width:62px; height:62px; object-fit:contain; display:block; filter:drop-shadow(0 3px 6px rgba(0,0,0,0.45));" onerror="fallbackImg(this,'radio')">
+          </button>
           <div class="shopkeeper-counter-ledge"></div>
         </div>
         <div class="shop-under-counter" style="flex-grow:1; display:flex; flex-direction:column; min-height:0;">
@@ -2547,53 +2550,12 @@ function syncStationSim(stationId, now = performance.now()) {
 }
 
 let radioSimIntervalId = null;
-let radioTimerPaused = false;
-
-function pauseRadioTimerForBreak() {
-  if (radioTimerPaused) return;
-  const now = performance.now();
-  if (currentActiveStationId && currentMusicAudio) {
-    const activeSim = stationSim[currentActiveStationId];
-    if (activeSim) {
-      activeSim.segmentStartedAt = now - (currentMusicAudio.currentTime || 0) * 1000;
-    }
-  }
-  Object.keys(RADIO_STATIONS).forEach(id => {
-    const sim = stationSim[id];
-    if (sim) {
-      syncStationSim(id, now);
-      sim.pausedElapsedMs = Math.max(0, now - sim.segmentStartedAt);
-    }
-  });
-  radioTimerPaused = true;
-}
-
-function resumeRadioTimerFromBreak() {
-  if (!radioTimerPaused) return;
-  const now = performance.now();
-  radioTimerPaused = false;
-  Object.keys(RADIO_STATIONS).forEach(id => {
-    const sim = stationSim[id];
-    if (!sim) return;
-    const elapsed = sim.pausedElapsedMs || 0;
-    delete sim.pausedElapsedMs;
-    if (sim.currentSegment && !sim.currentSegment.isIntermission && elapsed > 500) {
-      // Mid-song when break started: skip to the next thing it would play on the radio
-      if (sim.queue.length === 0) enqueueStationNext(id);
-      sim.currentSegment = sim.queue.shift();
-      sim.segmentStartedAt = now;
-    } else {
-      sim.segmentStartedAt = now - elapsed;
-    }
-  });
-}
 
 function stopAndResetRadioBackgroundTimer() {
   if (radioSimIntervalId) {
     clearInterval(radioSimIntervalId);
     radioSimIntervalId = null;
   }
-  radioTimerPaused = false;
   Object.keys(stationSim).forEach(k => delete stationSim[k]);
   currentActiveStationId = '';
   currentRadioDisplay = '';
@@ -2604,7 +2566,6 @@ function startRadioBackgroundTimer() {
   const now = performance.now();
   Object.keys(RADIO_STATIONS).forEach(id => ensureStationSim(id, now));
   radioSimIntervalId = setInterval(() => {
-    if (radioTimerPaused) return;
     const t = performance.now();
     Object.keys(RADIO_STATIONS).forEach(id => {
       if (id === currentActiveStationId && currentMusicAudio && !currentMusicAudio.paused && !currentMusicAudio.ended) {
@@ -2765,6 +2726,13 @@ function playMenuRadioSegment(stationId, isInitial = false) {
   currentMusicAudio = a;
 }
 
+function getMusicTargetVolume(isStation = false) {
+  const base = settings.musicVol;
+  const inBreak = !!(state && state.phase === 'break');
+  if (inBreak && isStation) return Math.max(0, Math.min(1, base * 0.65));
+  return base;
+}
+
 function playMusic(key, forceRestart = false) {
   if (!forceRestart || key === 'menu') {
     menuRadioStation = '';
@@ -2779,7 +2747,10 @@ function playMusic(key, forceRestart = false) {
   }
   const isShiftMusic = (key === 'shift' || key === 'shift_day1');
   const trackKey = isShiftMusic ? `${key}:${songChoice}` : key;
-  if (!forceRestart && currentMusicKey === trackKey) return;
+  if (!forceRestart && currentMusicKey === trackKey) {
+    if (currentMusicAudio) currentMusicAudio.volume = getMusicTargetVolume(isShiftMusic && isStation);
+    return;
+  }
 
   const now = performance.now();
   // Re-align background timer to exact playback position if leaving an active radio station
@@ -2855,7 +2826,7 @@ function playMusic(key, forceRestart = false) {
   if (!src) return;
   const a = new Audio(src);
   a.loop = loopTrack;
-  a.volume = settings.musicVol;
+  a.volume = getMusicTargetVolume(isShiftMusic && isStation);
   attachRadioAnalyser(a);
   if (key === 'report') {
     a.addEventListener('ended', () => {
@@ -4106,7 +4077,6 @@ function enterDayBriefing() {
   renderGuidebookPage();
   layoutDeskTools(false);
   updateTopBar();
-  resumeRadioTimerFromBreak();
   playMusic('shift');
 
   // Show "Day #" first, then Bud appears!
@@ -4461,6 +4431,13 @@ function makeDecision(choice) {
   if (choice === 'COAL') playSFX('incinerator_whoosh');
   else playSFX('shift_bell');
 
+  if (choice === 'APPROVE' || choice === 'COAL') {
+    if (!state.kidMarks) state.kidMarks = {};
+    state.kidMarks[p.child.name] = choice === 'APPROVE' ? 'nice' : 'naughty';
+    saveKidMarksToSlot();
+    renderSantasList();
+  }
+
   if (choice === p.expected) {
     state.dayStats.correct++;
     const basePay = 4;
@@ -4566,11 +4543,14 @@ function lockBreakButtons(barId) {
 }
 
 function openBreakModal(title, isResume = false) {
-  pauseRadioTimerForBreak();
-  playMusic('shop');
   state.phase = 'break';
   state.lastBreak = { phase: 'break', day: state.day, shiftIndex: state.shiftIndex, title };
   if (!isResume) saveGameToSlot();
+  if (state.shiftSong && state.shiftSong.startsWith('station:')) {
+    playMusic('shift');
+  } else {
+    playMusic('shop');
+  }
   document.getElementById('break-title').textContent = title;
   document.getElementById('break-snowflakes').textContent = state.snowflakes;
   const isDay1 = state.day === 1;
@@ -4603,7 +4583,7 @@ function continueFromBreak() {
   stopArcadeGame();
   switchScreen('screen-game');
   state.shiftIndex++;
-  resumeRadioTimerFromBreak();
+  state.phase = 'shift';
   playMusic('shift');
   showBannerBox(`Day ${state.day} Shift ${state.shiftIndex + 1}`, 1100, () => {
     startShift();
@@ -5906,7 +5886,6 @@ function openEndOfDayModal(isResume = false) {
       return;
     }
   }
-  pauseRadioTimerForBreak();
   playMusic('report');
   state.phase = 'eod';
   state.lastBreak = { phase: 'eod', day: state.day, shiftIndex: state.shiftIndex };
@@ -6458,7 +6437,7 @@ function restartContractFromEnd() {
   stopMenuRadio(false);
   const slot = state.slot;
   const diff = state.difficulty || 'medium';
-  state = createNewState(slot, diff);
+  state = createInitialState(slot, diff);
   saveGameToSlot();
   startRadioBackgroundTimer();
   openDraftLetter();
@@ -7462,7 +7441,13 @@ function selectShiftSong(songId) {
     state.shiftSong = chosen;
     saveGameToSlot();
   }
-  if (currentMusicKey && currentMusicKey.startsWith('shift')) {
+  if (state && state.phase === 'break') {
+    if (chosen.startsWith('station:')) {
+      playMusic('shift');
+    } else {
+      playMusic('shop');
+    }
+  } else if (currentMusicKey && currentMusicKey.startsWith('shift')) {
     playMusic('shift');
   }
   renderRadioModalList();
@@ -7622,7 +7607,10 @@ function updateSettingsFromUI() {
   settings.font = document.getElementById('set-font').value;
   settings.leftHanded = document.getElementById('set-lefthanded').checked;
 
-  if (currentMusicAudio) currentMusicAudio.volume = settings.musicVol;
+  if (currentMusicAudio) {
+    const isBreakStation = !!(state && state.phase === 'break' && state.shiftSong && state.shiftSong.startsWith('station:') && currentMusicKey && currentMusicKey.startsWith('shift'));
+    currentMusicAudio.volume = getMusicTargetVolume(isBreakStation);
+  }
   if (currentVoiceAudio) {
     currentVoiceAudio.volume = Math.min(1, settings.voiceVol * 1.5);
   }
