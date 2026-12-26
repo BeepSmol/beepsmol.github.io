@@ -2092,6 +2092,9 @@
       <div style="display:flex; flex-direction:column; min-height:0;">
         <div class="shopkeeper-counter-stage">
           <img id="bud-eod-img" src="image_assets/mark.png" alt="Mark" class="shopkeeper-portrait" onerror="fallbackImg(this,'mark')">
+          <button type="button" onclick="openRadioModal()" title="Factory Radio" onmouseenter="this.style.transform='scale(1.08)'" onmouseleave="this.style.transform='scale(1)'" style="position:absolute; right:18px; bottom:10px; z-index:5; background:transparent; border:none; box-shadow:none; padding:2px; margin:0; cursor:pointer; transition:transform 0.12s ease;">
+            <img src="image_assets/radio.png" alt="Radio" style="width:62px; height:62px; object-fit:contain; display:block; filter:drop-shadow(0 3px 6px rgba(0,0,0,0.45));" onerror="fallbackImg(this,'radio')">
+          </button>
           <div class="shopkeeper-counter-ledge"></div>
         </div>
         <div class="shop-under-counter" style="flex-grow:1; overflow-y:auto; min-height:0; display:flex; flex-direction:column;">
@@ -2728,9 +2731,18 @@ function playMenuRadioSegment(stationId, isInitial = false) {
 
 function getMusicTargetVolume(isStation = false) {
   const base = settings.musicVol;
-  const inBreak = !!(state && state.phase === 'break');
+  const dlg = document.getElementById('dialogue-overlay');
+  const inTutorial = !!(dlg && !dlg.classList.contains('hidden') && !runtime.isMarkChat);
+  if (inTutorial) return Math.max(0, Math.min(1, base * 0.22));
+  const inBreak = !!(state && (state.phase === 'break' || state.phase === 'eod'));
   if (inBreak && isStation) return Math.max(0, Math.min(1, base * 0.65));
   return base;
+}
+
+function syncCurrentMusicVolume() {
+  if (!currentMusicAudio) return;
+  const isStation = !!(state && state.shiftSong && state.shiftSong.startsWith('station:') && currentMusicKey && currentMusicKey.startsWith('shift'));
+  currentMusicAudio.volume = getMusicTargetVolume(isStation);
 }
 
 function playMusic(key, forceRestart = false) {
@@ -2829,17 +2841,15 @@ function playMusic(key, forceRestart = false) {
   a.volume = getMusicTargetVolume(isShiftMusic && isStation);
   attachRadioAnalyser(a);
   if (key === 'report') {
-    a.addEventListener('ended', () => {
+    const afterReport = () => {
       if (state && state.phase === 'eod' && currentMusicKey === 'report') {
-        playMusic('shop');
+        if (state.shiftSong && state.shiftSong.startsWith('station:')) playMusic('shift');
+        else playMusic('shop');
       }
-    });
+    };
+    a.addEventListener('ended', afterReport);
     a.play().catch(() => {
-      setTimeout(() => {
-        if (state && state.phase === 'eod' && currentMusicKey === 'report') {
-          playMusic('shop');
-        }
-      }, 1500);
+      setTimeout(afterReport, 1500);
     });
   } else if (isShiftMusic && isStation) {
     a.addEventListener('loadedmetadata', () => {
@@ -3037,6 +3047,7 @@ function openBottomDialogue(speakerName, portraitSrc, portraitFallback, lines, v
   if (skipBtn) skipBtn.classList.toggle('hidden', !!opts.isMarkChat);
 
   document.getElementById('dialogue-overlay').classList.remove('hidden');
+  syncCurrentMusicVolume();
   showDialogueLine();
 }
 
@@ -4217,6 +4228,7 @@ function endBriefingAndStartShift() {
     currentVoiceAudio = null;
   }
   document.getElementById('dialogue-overlay').classList.add('hidden');
+  syncCurrentMusicVolume();
   if (runtime.isReplayingTutorial || runtime.isMarkChat) {
     const wasReplay = runtime.isReplayingTutorial;
     runtime.isReplayingTutorial = false;
@@ -7441,7 +7453,7 @@ function selectShiftSong(songId) {
     state.shiftSong = chosen;
     saveGameToSlot();
   }
-  if (state && state.phase === 'break') {
+  if (state && (state.phase === 'break' || state.phase === 'eod')) {
     if (chosen.startsWith('station:')) {
       playMusic('shift');
     } else {
@@ -7607,10 +7619,7 @@ function updateSettingsFromUI() {
   settings.font = document.getElementById('set-font').value;
   settings.leftHanded = document.getElementById('set-lefthanded').checked;
 
-  if (currentMusicAudio) {
-    const isBreakStation = !!(state && state.phase === 'break' && state.shiftSong && state.shiftSong.startsWith('station:') && currentMusicKey && currentMusicKey.startsWith('shift'));
-    currentMusicAudio.volume = getMusicTargetVolume(isBreakStation);
-  }
+  syncCurrentMusicVolume();
   if (currentVoiceAudio) {
     currentVoiceAudio.volume = Math.min(1, settings.voiceVol * 1.5);
   }
@@ -7716,6 +7725,7 @@ function devJumpDay(d) {
   runtime.activeShift = false;
   if (runtime.loopId) cancelAnimationFrame(runtime.loopId);
   document.getElementById('dialogue-overlay').classList.add('hidden');
+  syncCurrentMusicVolume();
   state.day = d;
   enterDayBriefing();
 }
@@ -7736,6 +7746,7 @@ function devTriggerEOD() {
   runtime.activeShift = false;
   if (runtime.loopId) cancelAnimationFrame(runtime.loopId);
   document.getElementById('dialogue-overlay').classList.add('hidden');
+  syncCurrentMusicVolume();
   state.shiftIndex = 2;
   openEndOfDayModal();
 }
