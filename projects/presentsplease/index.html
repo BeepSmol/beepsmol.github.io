@@ -1533,6 +1533,7 @@
       <div class="list-entry"><b>SpinGuy</b> - Art (<a href="https://scratch.mit.edu/users/xX-LUIGISPIN-Xx/" target="_blank">Scratch Profile</a>)</div>
       <div class="list-entry"><b>MossyJax</b> - Voice Acting (Bud) (<a href="https://www.youtube.com/channel/UCcNj4EzGZessWAoKCMKXeVg" target="_blank">YouTube Channel</a>)</div>
       <div class="list-entry"><b>Cookiesmart</b> - Testing, Voice Acting (Mark) (<a href="https://www.youtube.com/@CS_CookieSmart" target="_blank">YouTube Channel</a>)</div>
+      <div class="list-entry"><b>girttywertty</b> - Helping with CookieSmart Radio</div>
       <div class="list-entry"><b>Troobadoor</b> - One of the shift music tracks (<a href="https://youtube.com/@troob_coral" target="_blank">YouTube Channel</a>)</div>
       <div class="list-entry"><b>ReepSmail</b> - One of the shift music tracks</div>
       <div class="list-entry"><b>Flowerhead</b> - Inspiring the game with FlowerJam #6 (<a href="https://www.youtube.com/@flowerheadmusic" target="_blank">YouTube Channel</a>)</div>
@@ -2180,6 +2181,10 @@
               <div class="ending-credits-name">Cookiesmart</div>
             </div>
             <div>
+              <div class="ending-credits-role">Helping with CookieSmart Radio</div>
+              <div class="ending-credits-name">girttywertty</div>
+            </div>
+            <div>
               <div class="ending-credits-role">One of the Shift Music Tracks</div>
               <div class="ending-credits-name">Troobadoor</div>
             </div>
@@ -2437,6 +2442,14 @@ const RADIO_STATIONS = {
       {
         src: 'music_assets/Cookiesmart_radio/Do_They_Know_Its_Christmas.mp3',
         transition: 'music_assets/Cookiesmart_radio/intermissions/Radio_Transition_Audio_Do_They_Know_Its_Christmas.mp3'
+      },
+      {
+        src: 'music_assets/Cookiesmart_radio/Have_Yourself_A_Merry_Little_Christmas.mp3',
+        transition: 'music_assets/Cookiesmart_radio/intermissions/Radio_Transition_Audio_Have_Yourself_A_Merry_Little_Christmas.mp3'
+      },
+      {
+        src: 'music_assets/Cookiesmart_radio/A_Very_Girtty_Christmas.mp3',
+        transition: 'music_assets/Cookiesmart_radio/intermissions/A_Very_Girtty_Christmas_Radio_Transition.mp3'
       }
     ]
   }
@@ -2880,14 +2893,16 @@ function playMusic(key, forceRestart = false) {
         }
       }
     }, { once: true });
-    a.addEventListener('ended', () => {
+    const advanceStation = () => {
       if (currentMusicKey === trackKey) {
         playMusic('shift', true);
         if (!document.getElementById('modal-radio').classList.contains('hidden')) {
           renderRadioModalList();
         }
       }
-    });
+    };
+    a.addEventListener('ended', advanceStation);
+    a.addEventListener('error', advanceStation);
     a.play().catch(() => {});
   } else {
     a.play().catch(() => {});
@@ -2943,10 +2958,28 @@ const VOICELINE_DURATIONS_MS = {
   'voiceline_assets/mark4.mp3': 8000,
   'voiceline_assets/markblooper1.mp3': 5000,
   'voiceline_assets/markblooper2.mp3': 9000,
-  'voiceline_assets/tutorial_day_1_1.mp3': 5000,
-  'voiceline_assets/tutorial_day_1_2.mp3': 13000,
-  'voiceline_assets/tutorial_day_1_3.mp3': 13000,
-  'voiceline_assets/tutorial_day_1_4.mp3': 13000
+  'voiceline_assets/tutorial_day_1_1.mp3': 4000,
+  'voiceline_assets/tutorial_day_1_2.mp3': 12000,
+  'voiceline_assets/tutorial_day_1_3.mp3': 11000,
+  'voiceline_assets/tutorial_day_1_4.mp3': 11000,
+  'voiceline_assets/tutorial_day_1_5.mp3': 11000,
+  'voiceline_assets/tutorial_day_2_1.mp3': 7000,
+  'voiceline_assets/tutorial_day_2_2.mp3': 7000,
+  'voiceline_assets/tutorial_day_2_3.mp3': 12000,
+  'voiceline_assets/tutorial_day_2_4.mp3': 9000,
+  'voiceline_assets/tutorial_day_2_5.mp3': 13000,
+  'voiceline_assets/tutorial_day_3_1.mp3': 8000,
+  'voiceline_assets/tutorial_day_3_2.mp3': 6000,
+  'voiceline_assets/tutorial_day_3_3.mp3': 11000,
+  'voiceline_assets/tutorial_day_4_1.mp3': 6000,
+  'voiceline_assets/tutorial_day_4_2.mp3': 7000,
+  'voiceline_assets/tutorial_day_4_3.mp3': 16000,
+  'voiceline_assets/tutorial_day_5_1.mp3': 3000,
+  'voiceline_assets/tutorial_day_5_2.mp3': 13000,
+  'voiceline_assets/tutorial_day_5_3.mp3': 4000,
+  'voiceline_assets/tutorial_day_6_1.mp3': 4000,
+  'voiceline_assets/tutorial_day_6_2.mp3': 5000,
+  'voiceline_assets/tutorial_day_6_3.mp3': 6000
 };
 
 let voiceGainCtx = null;
