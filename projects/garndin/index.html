@@ -82,6 +82,12 @@
   /* Screens */
   .screen { position: absolute; top:0; left:0; width: 100vw; height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; z-index: 10; }
   .hidden { display: none !important; }
+
+  /* Loading Screen */
+  #screen-loading { background-color: var(--grass-color); z-index: 500; transition: opacity 0.35s ease; }
+  #loading-bar-bg { width: 100%; height: 28px; background: #d7ccc8; border: 4px solid var(--ui-border); border-radius: 14px; overflow: hidden; margin: 16px 0 10px; box-shadow: inset 0 2px 5px rgba(0,0,0,0.25); }
+  #loading-bar-fill { width: 0%; height: 100%; background: linear-gradient(90deg, #66bb6a, #43a047, #ffd54f); transition: width 0.15s ease-out; }
+  #loading-status { font-size: 17px; font-weight: bold; color: #5c3a21; min-height: 24px; }
   
   /* Buttons & Panels */
   button { padding: 12px 22px; margin: 6px; font-size: 18px; font-weight: bold; cursor: pointer; background: var(--ui-bg); border: 4px solid var(--ui-border); border-radius: 10px; color: var(--text-color); transition: transform 0.1s, background-color 0.2s; display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
@@ -256,8 +262,20 @@
 
 <!-- SCREENS -->
 
+<!-- LOADING SCREEN -->
+<div id="screen-loading" class="screen">
+  <div class="panel" style="text-align: center; width: 90%; max-width: 520px; padding: 35px;">
+    <h1 style="font-size: 42px; margin: 0 0 8px 0; color: #3e2723; text-shadow: 2px 2px 0 #ffd700;">GARND-IN</h1>
+    <div style="font-size: 20px; font-weight: bold; color: #4e342e;">Planting the garden...</div>
+    <div id="loading-bar-bg">
+      <div id="loading-bar-fill"></div>
+    </div>
+    <div id="loading-status">Preparing assets...</div>
+  </div>
+</div>
+
 <!-- MENU SCREEN -->
-<div id="screen-menu" class="screen">
+<div id="screen-menu" class="screen hidden">
   <div class="panel" style="text-align: center; max-width: 650px; padding: 35px;">
     <h1 style="font-size: 42px; margin-top: 0; color: #3e2723; text-shadow: 2px 2px 0 #ffd700;">GARND-IN</h1>
     <div style="display:flex; flex-direction:column; gap:12px; width: 80%; margin: 0 auto;">
@@ -1395,11 +1413,127 @@ function showCustomPrompt(msg, defaultVal, onConfirm) {
 /* ==========================================================================
    INITIALIZATION, SAVES, FILE EXPORT & IMPORT
    ========================================================================== */
+const PRELOADED_IMAGES = {};
+const PRELOADED_AUDIOS = {};
+
+function collectAllAssetPaths() {
+  const images = new Set([
+    'background_spring.png', 'background_summer.png', 'background_autumn.png', 'background_winter.png',
+    'growthstage_seed.png', 'growthstage_sprout.png', 'growthstage_leafs.png', 'growthstage_flowerbud.png',
+    'entity_racoon.png', 'entity_beep.png',
+    'npc_bob.png', 'npc_bob_jr.png', 'npc_bud.png', 'npc_mark.png', 'npc_peeb.png',
+    'icon_backpack.png', 'icon_doolers.png', 'icon_notification_bell.png', 'icon_plant_mutated.png', 'icon_pokedex.png',
+    'rotten_plant.png', 'garndin_logo.png',
+    'tutorial_page_1.png', 'tutorial_page_2.png', 'tutorial_page_3.png',
+    'tutorial_page_4.png', 'tutorial_page_5.png', 'tutorial_page_6.png'
+  ]);
+  Object.values(DATA.plants).forEach(p => { if(p.img) images.add(p.img); });
+  Object.values(DATA.items).forEach(it => { if(it.img) images.add(it.img); });
+
+  const audios = new Set([
+    'bgs_rain.mp3', 'bgs_thunder.mp3', 'bgs_wind.mp3',
+    'sfx_buy.mp3', 'sfx_notif.mp3', 'sfx_peeb_beep.mp3',
+    'sfx_racoon.mp3', 'sfx_racoon_fend.mp3',
+    'sfx_skillcheck_fail.mp3', 'sfx_skillcheck_pass.mp3',
+    'sfx_ui_click.mp3', 'sfx_ui_hover.mp3', 'sfx_harvest_general.mp3',
+    'dialog_bud_1.mp3', 'dialog_bud_2.mp3', 'dialog_bud_3.mp3',
+    'dialog_bud_4.mp3', 'dialog_bud_5.mp3', 'dialog_bud_6.mp3'
+  ]);
+  Object.values(SEASON_BGM).forEach(f => { if(f) audios.add(f); });
+  BGM_TRACKS.forEach(t => { if(t.file) audios.add(t.file); });
+  Object.values(DATA.plants).forEach(p => { if(p.sfx) audios.add(p.sfx); });
+  Object.values(DATA.dialogues).forEach(d => {
+    if(d.enterAudio) audios.add(d.enterAudio);
+    if(d.exitAudio) audios.add(d.exitAudio);
+    if(d.branches) d.branches.forEach(b => { if(b.audio) audios.add(b.audio); });
+  });
+
+  return { images: Array.from(images), audios: Array.from(audios) };
+}
+
+function preloadAllAssets(onComplete) {
+  const { images, audios } = collectAllAssetPaths();
+  const total = images.length + audios.length;
+  let loaded = 0;
+
+  const bar = $('loading-bar-fill');
+  const status = $('loading-status');
+
+  const finishLoading = () => {
+    if(bar) bar.style.width = '100%';
+    if(status) status.textContent = 'Ready!';
+    setTimeout(() => {
+      const loadScreen = $('screen-loading');
+      const menuScreen = $('screen-menu');
+      if(loadScreen) {
+        loadScreen.style.opacity = '0';
+        setTimeout(() => {
+          loadScreen.classList.add('hidden');
+          if(menuScreen) menuScreen.classList.remove('hidden');
+          if(onComplete) onComplete();
+        }, 350);
+      } else {
+        if(menuScreen) menuScreen.classList.remove('hidden');
+        if(onComplete) onComplete();
+      }
+    }, 200);
+  };
+
+  if(total === 0) {
+    finishLoading();
+    return;
+  }
+
+  const markOne = () => {
+    loaded++;
+    const pct = Math.round((loaded / total) * 100);
+    if(bar) bar.style.width = pct + '%';
+    if(status) status.textContent = `Loading assets... ${pct}% (${loaded} / ${total})`;
+    if(loaded >= total) finishLoading();
+  };
+
+  images.forEach(src => {
+    let settled = false;
+    const done = () => {
+      if(settled) return;
+      settled = true;
+      clearTimeout(timer);
+      markOne();
+    };
+    const timer = setTimeout(done, 6000);
+    const img = new Image();
+    img.onload = done;
+    img.onerror = done;
+    img.src = src;
+    PRELOADED_IMAGES[src] = img;
+  });
+
+  audios.forEach(src => {
+    let settled = false;
+    const done = () => {
+      if(settled) return;
+      settled = true;
+      clearTimeout(timer);
+      markOne();
+    };
+    const timer = setTimeout(done, 4000);
+    const audio = new Audio();
+    audio.preload = 'auto';
+    audio.addEventListener('canplaythrough', done, { once: true });
+    audio.addEventListener('loadeddata', done, { once: true });
+    audio.addEventListener('error', done, { once: true });
+    audio.src = src;
+    audio.load();
+    PRELOADED_AUDIOS[src] = audio;
+  });
+}
+
 function initGame() {
   loadSettings();
   renderSaveSlots();
   populateBGMDropdown();
   initSeasonBGMAudios();
+  preloadAllAssets();
 }
 
 function populateBGMDropdown() {
