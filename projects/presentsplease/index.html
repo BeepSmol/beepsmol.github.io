@@ -1823,7 +1823,7 @@
     </div>
     <div class="dialog-content">
       <div>
-        <div class="dialog-speaker" id="dialogue-speaker">Bud - Shift Supervisor</div>
+        <div class="dialog-speaker" id="dialogue-speaker">Bud - Tutorial Guy</div>
         <div class="dialog-text" id="dialogue-text">...</div>
       </div>
       <div style="display:flex; justify-content:space-between; align-items:center;">
@@ -4160,7 +4160,7 @@ function enterDayBriefing() {
   if (!state.seenTutorials.includes(state.day)) state.seenTutorials.push(state.day);
   showBannerBox(`Day ${state.day}`, 1300, () => {
     openBottomDialogue(
-      'Bud - Shift Supervisor',
+      'Bud - Tutorial Guy',
       'image_assets/portrait_tutorial_guy.png',
       'bud',
       BUD_SCRIPTS[state.day] || BUD_SCRIPTS[6],
