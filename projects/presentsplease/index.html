@@ -1496,8 +1496,28 @@
   </div>
 </div>
 
+<!-- ==================== LOADING SCREEN ==================== -->
+<div id="screen-loading" class="screen">
+  <div class="panel" style="position: relative; z-index: 2; text-align: center; width: 620px; max-width: 94vw; padding: 32px;">
+    <img src="image_assets/present_box_1.png" alt="Present" style="width: 82px; height: 82px; margin-bottom: 6px;" onerror="fallbackImg(this,'present')">
+    <h1 style="font-size: 38px; margin: 4px 0 6px; color: #8b1e24; text-shadow: 2px 2px 0 #4caf50;">Presents, Please!</h1>
+    <div style="display:flex; align-items:center; justify-content:space-between; gap:4px; background:var(--ui-bg-light); border:2px solid var(--ui-border); border-radius:12px; padding:6px 8px; margin:6px auto 16px; width:92%; min-height:48px;">
+      <button type="button" onclick="stepMenuFlavor(-1)" title="Previous" style="background:transparent; border:none; box-shadow:none; padding:2px 5px; font-size:11px; color:#8c6d46; opacity:0.65; margin:0; flex-shrink:0; min-width:auto;">◀</button>
+      <div id="loading-flavor-text" style="font-size:15px; color:#5c3a21; font-style:italic; line-height:1.35; flex:1;">Merry Christmas!</div>
+      <button type="button" onclick="stepMenuFlavor(1)" title="Next" style="background:transparent; border:none; box-shadow:none; padding:2px 5px; font-size:11px; color:#8c6d46; opacity:0.65; margin:0; flex-shrink:0; min-width:auto;">▶</button>
+    </div>
+    <div style="width:88%; margin:0 auto;">
+      <div id="loading-status-text" style="font-size:16px; font-weight:bold; color:#5c3a21; margin-bottom:8px;">Checking &amp; preloading assets... 0%</div>
+      <div style="width:100%; height:22px; background:#e6d7b9; border:3px solid var(--ui-border); border-radius:12px; overflow:hidden; box-shadow:inset 0 2px 4px rgba(0,0,0,0.15);">
+        <div id="loading-progress-fill" style="width:0%; height:100%; background:linear-gradient(90deg, #4caf50 0%, #81c784 100%); transition:width 0.12s ease;"></div>
+      </div>
+      <div id="loading-asset-label" style="font-size:12px; color:#795548; margin-top:7px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">Preparing North Pole workshop...</div>
+    </div>
+  </div>
+</div>
+
 <!-- ==================== MAIN MENU ==================== -->
-<div id="screen-menu" class="screen">
+<div id="screen-menu" class="screen hidden">
   <div id="menu-mines-bg" aria-label="Background Mini Minesweeper"></div>
   <div class="panel" style="position: relative; z-index: 2; text-align: center; width: 620px; max-width: 94vw; padding: 32px;">
     <img src="image_assets/present_box_1.png" alt="Present" style="width: 82px; height: 82px; margin-bottom: 6px;" onerror="fallbackImg(this,'present')">
@@ -8139,14 +8159,20 @@ function showRandomUnlockedTip() {
   }
 
   function renderFlavorText() {
+    const txt = flavorHistory[flavorHistPos];
+    if (!txt) return;
     const el = document.getElementById('menu-flavor-text');
-    if (el && flavorHistory[flavorHistPos]) el.textContent = flavorHistory[flavorHistPos];
+    const loadEl = document.getElementById('loading-flavor-text');
+    if (el) el.textContent = txt;
+    if (loadEl) loadEl.textContent = txt;
   }
 
   function resetFlavorTimer() {
     if (flavorTimer) clearInterval(flavorTimer);
     flavorTimer = setInterval(() => {
-      if (!document.getElementById('screen-menu').classList.contains('hidden')) {
+      const onMenu = !document.getElementById('screen-menu').classList.contains('hidden');
+      const onLoad = !document.getElementById('screen-loading').classList.contains('hidden');
+      if (onMenu || onLoad) {
         window.stepMenuFlavor(1);
       }
     }, 6800);
@@ -8366,6 +8392,152 @@ function showRandomUnlockedTip() {
       requestAnimationFrame(tick);
     }
     requestAnimationFrame(tick);
+  })();
+
+  // Preload all game assets before revealing the main menu
+  (function runInitialAssetPreload() {
+    const assetCache = window.PRELOADED_ASSETS || (window.PRELOADED_ASSETS = new Map());
+    const imgSet = new Set([
+      'image_assets/button_coal.png',
+      'image_assets/button_return.png',
+      'image_assets/buutton_approve.png',
+      'image_assets/chute.png',
+      'image_assets/coal_lump.png',
+      'image_assets/icon.ico',
+      'image_assets/icon1.ico',
+      'image_assets/icon2.ico',
+      'image_assets/icon3.ico',
+      'image_assets/mark.png',
+      'image_assets/portrait_tutorial_guy.png',
+      'image_assets/radio.png',
+      'image_assets/snowflake.png',
+      'image_assets/texture_conveyor.png'
+    ]);
+    TOYS.forEach(t => t.img && imgSet.add(t.img));
+    FOODS.forEach(f => f.img && imgSet.add(f.img));
+    PRESENT_SPRITES.forEach(p => p && imgSet.add(p));
+
+    const audioSet = new Set();
+    Object.values(MUSIC_FILES).forEach(s => s && audioSet.add(s));
+    Object.values(SHIFT_SONG_MAP).forEach(m => {
+      if (m.normal) audioSet.add(m.normal);
+      if (m.day1) audioSet.add(m.day1);
+    });
+    Object.values(RADIO_STATIONS).forEach(st => {
+      if (st.interview) audioSet.add(st.interview);
+      (st.simpleTransitions || []).forEach(s => s && audioSet.add(s));
+      (st.tracks || []).forEach(t => {
+        if (t.src) audioSet.add(t.src);
+        if (t.transition) audioSet.add(t.transition);
+      });
+    });
+    Object.values(SFX_FILES).forEach(s => s && audioSet.add(s));
+    Object.values(VOICELINE_FILES).forEach(v => {
+      if (Array.isArray(v)) v.forEach(s => s && audioSet.add(s));
+      else if (v) audioSet.add(v);
+    });
+    MARK_DIALOGUES.forEach(d => d.voice && audioSet.add(d.voice));
+    MARK_BLOOPERS.forEach(b => b.voice && audioSet.add(b.voice));
+
+    const queue = [
+      ...Array.from(imgSet).map(src => ({ type: 'img', src })),
+      ...Array.from(audioSet).map(src => ({ type: 'audio', src }))
+    ];
+    const total = queue.length;
+    let done = 0;
+
+    const fillEl = document.getElementById('loading-progress-fill');
+    const statusEl = document.getElementById('loading-status-text');
+    const labelEl = document.getElementById('loading-asset-label');
+
+    function updateProgress(currentSrc) {
+      const pct = total > 0 ? Math.round((done / total) * 100) : 100;
+      if (fillEl) fillEl.style.width = `${pct}%`;
+      if (statusEl) statusEl.textContent = `Preloading workshop assets... ${done}/${total} (${pct}%)`;
+      if (labelEl && currentSrc) labelEl.textContent = currentSrc;
+    }
+
+    function checkAndLoadAsset(item) {
+      return new Promise(resolve => {
+        // Check if already preloaded or already loaded in DOM
+        const cached = assetCache.get(item.src);
+        if (cached && cached.loaded) {
+          done++;
+          updateProgress(item.src);
+          resolve();
+          return;
+        }
+        if (item.type === 'img') {
+          const domImg = Array.from(document.images).find(im => im.getAttribute('src') === item.src && im.complete && im.naturalWidth > 0);
+          if (domImg) {
+            assetCache.set(item.src, { loaded: true, el: domImg });
+            done++;
+            updateProgress(item.src);
+            resolve();
+            return;
+          }
+          const img = new Image();
+          let settled = false;
+          const finish = (ok) => {
+            if (settled) return;
+            settled = true;
+            assetCache.set(item.src, { loaded: ok, el: img });
+            done++;
+            updateProgress(item.src);
+            resolve();
+          };
+          const tid = setTimeout(() => finish(false), 3500);
+          img.onload = () => { clearTimeout(tid); finish(true); };
+          img.onerror = () => { clearTimeout(tid); finish(false); };
+          img.src = item.src;
+        } else {
+          const audio = new Audio();
+          audio.preload = 'auto';
+          let settled = false;
+          const finish = (ok) => {
+            if (settled) return;
+            settled = true;
+            if (ok && Number.isFinite(audio.duration) && audio.duration > 0.5) {
+              stationAudioDurations[item.src] = audio.duration;
+            }
+            assetCache.set(item.src, { loaded: ok, el: audio });
+            done++;
+            updateProgress(item.src);
+            resolve();
+          };
+          const tid = setTimeout(() => finish(false), 3500);
+          audio.addEventListener('canplaythrough', () => { clearTimeout(tid); finish(true); }, { once: true });
+          audio.addEventListener('loadeddata', () => { clearTimeout(tid); finish(true); }, { once: true });
+          audio.addEventListener('error', () => { clearTimeout(tid); finish(false); }, { once: true });
+          audio.src = item.src;
+          try { audio.load(); } catch (e) {}
+        }
+      });
+    }
+
+    let cursor = 0;
+    const concurrency = 6;
+    function worker() {
+      if (cursor >= queue.length) return Promise.resolve();
+      const item = queue[cursor++];
+      return checkAndLoadAsset(item).then(worker);
+    }
+
+    const fontsReady = (document.fonts && document.fonts.ready)
+      ? Promise.race([document.fonts.ready, new Promise(r => setTimeout(r, 1500))])
+      : Promise.resolve();
+
+    Promise.all([
+      fontsReady,
+      ...Array.from({ length: Math.min(concurrency, queue.length) }, () => worker())
+    ]).then(() => {
+      if (fillEl) fillEl.style.width = '100%';
+      if (statusEl) statusEl.textContent = 'All assets ready! (100%)';
+      if (labelEl) labelEl.textContent = 'Opening North Pole Workshop...';
+      setTimeout(() => {
+        switchScreen('screen-menu');
+      }, 250);
+    });
   })();
 
   // Start menu theme on first user interaction or immediately if allowed
